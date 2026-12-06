@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>STRIKE OPS 3D</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0d111a;
+    color: #fff;
+    font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+  }
+
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  /* LOBBY */
+  #lobby {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(9, 13, 22, 0.86);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px 18px;
+  }
+  #lobby.hidden { display: none; }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .title {
+    font-size: clamp(22px, 4vw, 34px);
+    font-weight: 950;
+    letter-spacing: 2px;
+    color: #ff9500;
+  }
+  .kills-box {
+    background: rgba(255, 149, 0, 0.18);
+    border: 1px solid #ff9500;
+    color: #ffd166;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .lobby-panel {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 14px;
+    align-items: end;
+  }
+  .box {
+    background: rgba(18, 24, 38, 0.92);
+    border: 1px solid rgba(255, 149, 0, 0.4);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .label {
+    font-size: 11px;
+    font-weight: 900;
+    color: #ff9500;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .grid-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .opt-btn {
+    padding: 7px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .opt-btn.active {
+    background: #ff9500;
+    color: #090d16;
+    border-color: #ff9500;
+  }
+
+  #btn-play {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 11px;
+    background: linear-gradient(90deg, #ff7b00, #ffb703);
+    color: #090d16;
+    font-size: 18px;
+    font-weight: 950;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+  }
+
+  /* HUD GRY */
+  #hud {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: none;
+  }
+  #hud.active { display: block; }
+
+  .hud-top {
+    position: fixed;
+    top: 8px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .hud-pill {
+    background: rgba(9, 13, 22, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 900;
+    display: flex;
+    gap: 10px;
+  }
+  #btn-menu {
+    pointer-events: auto;
+    background: rgba(9, 13, 22, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .hud-bottom {
+    position: fixed;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(9, 13, 22, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
+    padding: 6px 14px;
+    display: flex;
+    gap: 14px;
+    font-size: 13px;
+    font-weight: 900;
+  }
+
+  /* STEROWANIE DOTYKOWE */
+  #look-area {
+    position: fixed;
+    top: 44px;
+    right: 0;
+    width: 60%;
+    bottom: 0;
+    pointer-events: auto;
+  }
+  .move-pad {
+    position: fixed;
+    left: 14px;
+    bottom: 14px;
+    display: grid;
+    grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(2, 52px);
+    gap: 6px;
+    pointer-events: auto;
+  }
+  .pad-btn {
+    border-radius: 10px;
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    background: rgba(15, 23, 42, 0.68);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pad-btn.active {
+    background: rgba(255, 149, 0, 0.65);
+    border-color: #ff9500;
+  }
+  #pad-fwd { grid-column: 2; grid-row: 1; }
+  #pad-left { grid-column: 1; grid-row: 2; }
+  #pad-back { grid-column: 2; grid-row: 2; }
+  #pad-right { grid-column: 3; grid-row: 2; }
+
+  .shoot-pad {
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  #btn-shoot {
+    width: 96px;
+    height: 72px;
+    border-radius: 14px;
+    border: 2px solid #ff3b5c;
+    background: rgba(255, 59, 92, 0.42);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 950;
+  }
+  #btn-shoot.active { background: #ff3b5c; }
+  #btn-reload {
+    width: 96px;
+    height: 44px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    background: rgba(15, 23, 42, 0.72);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+  }
+
+  .gun-switch {
+    position: fixed;
+    top: 46px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    pointer-events: auto;
+  }
+  .g-btn {
+    padding: 6px 9px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(9, 13, 22, 0.75);
+    color: #cbd5e1;
+    font-size: 10px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .g-btn.active {
+    background: #ff9500;
+    color: #090d16;
+    border-color: #ff9500;
+  }
+
+  #modal {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(6, 9, 16, 0.85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #modal.active { display: flex; }
+  .modal-card {
+    background: #111827;
+    border: 2px solid #ff9500;
+    border-radius: 14px;
+    padding: 20px;
+    text-align: center;
+    max-width: 340px;
+    width: 100%;
+  }
+  #modal-btn {
+    margin-top: 14px;
+    padding: 11px 22px;
+    border: none;
+    border-radius: 9px;
+    background: #ff9500;
+    color: #090d16;
+    font-weight: 950;
+    cursor: pointer;
+  }
+
+  @media (orientation: portrait) and (max-width: 900px) {
+    #portrait-msg { display: flex !important; }
+  }
+  #portrait-msg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #090d16;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+  }
+</style>
+</head>
+<body>
+
+<div id="portrait-msg">
+  <div style="font-size:24px;font-weight:950;color:#ff9500;margin-bottom:8px;">STRIKE OPS 3D</div>
+  <p style="color:#cbd5e1;font-size:15px;">Obróć telefon poziomo, aby grać wygodnie.</p>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<div id="lobby">
+  <div class="top-bar">
+    <div class="title">STRIKE OPS 3D</div>
+    <div class="kills-box" id="kills-label">ZABÓJSTWA: 0</div>
+  </div>
+
+  <div class="lobby-panel">
+    <div class="box">
+      <div class="label">Wybierz arenę (5 map CS2)</div>
+      <div class="grid-btns" id="map-btns">
+        <button class="opt-btn active" data-map="mirage">MIRAGE</button>
+        <button class="opt-btn" data-map="dust2">DUST II</button>
+        <button class="opt-btn" data-map="inferno">INFERNO</button>
+        <button class="opt-btn" data-map="nuke">NUKE</button>
+        <button class="opt-btn" data-map="ancient">ANCIENT</button>
+      </div>
+
+      <div class="label">Liczba botów</div>
+      <div class="grid-btns" id="bot-btns">
+        <button class="opt-btn" data-bots="1">1</button>
+        <button class="opt-btn" data-bots="2">2</button>
+        <button class="opt-btn active" data-bots="3">3</button>
+        <button class="opt-btn" data-bots="4">4</button>
+        <button class="opt-btn" data-bots="5">5</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <div class="label">Broń startowa</div>
+      <div class="grid-btns" id="gun-start-btns">
+        <button class="opt-btn active" data-gun="ak47">AK-47</button>
+        <button class="opt-btn" data-gun="m4a1">M4A1-S</button>
+        <button class="opt-btn" data-gun="awp">AWP</button>
+        <button class="opt-btn" data-gun="deagle">DEAGLE</button>
+      </div>
+      <button id="btn-play">GRAJ</button>
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-pill">
+      <span style="color:#00e5ff;">TY: <strong id="sc-p">0</strong></span>
+      <span style="color:#ff3b5c;">BOTY: <strong id="sc-b">0</strong></span>
+      <span style="color:#ffd166;" id="arena-txt">MIRAGE</span>
+    </div>
+    <button id="btn-menu">LOBBY</button>
+  </div>
+
+  <div class="gun-switch" id="gun-switch">
+    <button class="g-btn active" data-gun="ak47">AK-47</button>
+    <button class="g-btn" data-gun="m4a1">M4A1-S</button>
+    <button class="g-btn" data-gun="awp">AWP</button>
+    <button class="g-btn" data-gun="deagle">DEAGLE</button>
+  </div>
+
+  <div class="hud-bottom">
+    <div>HP: <span id="hp-txt" style="color:#00e676;">100</span></div>
+    <div>AMMO: <span id="ammo-txt" style="color:#ffd166;">30/90</span></div>
+  </div>
+
+  <div id="look-area"></div>
+
+  <div class="move-pad">
+    <button class="pad-btn" id="pad-fwd">▲</button>
+    <button class="pad-btn" id="pad-left">◀</button>
+    <button class="pad-btn" id="pad-back">▼</button>
+    <button class="pad-btn" id="pad-right">▶</button>
+  </div>
+
+  <div class="shoot-pad">
+    <button id="btn-reload">PRZEŁADUJ</button>
+    <button id="btn-shoot">OGIEŃ</button>
+  </div>
+</div>
+
+<div id="modal">
+  <div class="modal-card">
+    <div id="modal-title" style="font-size:24px;font-weight:950;color:#00e676;">KONIEC RUNDY</div>
+    <div id="modal-sub" style="margin-top:8px;font-size:13px;color:#cbd5e1;"></div>
+    <button id="modal-btn">DALEJ</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  let w = 0, h = 0;
+  function resize() {
+    const scale = 0.75;
+    w = canvas.width = Math.max(400, Math.floor(window.innerWidth * scale));
+    h = canvas.height = Math.max(240, Math.floor(window.innerHeight * scale));
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const ARENAS = {
+    mirage:  { name: 'MIRAGE',  sky: '#3b82f6', floor: '#d6bc8b', wall: '#b88b4a', box: '#8c5a2b' },
+    dust2:   { name: 'DUST II', sky: '#2563eb', floor: '#e0c088', wall: '#c29654', box: '#6b7280' },
+    inferno: { name: 'INFERNO', sky: '#7c2d12', floor: '#6b645e', wall: '#a8382b', box: '#5c2410' },
+    nuke:    { name: 'NUKE',    sky: '#0f172a', floor: '#334155', wall: '#64748b', box: '#0284c7' },
+    ancient: { name: 'ANCIENT', sky: '#064e3b', floor: '#4b5e4c', wall: '#3f5241', box: '#10b981' }
+  };
+
+  const GUNS = {
+    ak47:   { name: 'AK-47',  dmg: 35, delay: 0.12, mag: 30, res: 90, auto: true,  col: '#334155' },
+    m4a1:   { name: 'M4A1-S', dmg: 28, delay: 0.09, mag: 25, res: 75, auto: true,  col: '#475569' },
+    awp:    { name: 'AWP',    dmg: 115,delay: 1.05, mag: 5,  res: 20, auto: false, col: '#4d7c0f' },
+    deagle: { name: 'DEAGLE', dmg: 55, delay: 0.25, mag: 7,  res: 35, auto: false, col: '#cbd5e1' }
+  };
+
+  const state = {
+    mode: 'lobby',
+    map: 'mirage',
+    botCount: 3,
+    gun: 'ak47',
+    ammo: {
+      ak47:   { cur: 30, res: 90 },
+      m4a1:   { cur: 25, res: 75 },
+      awp:    { cur: 5,  res: 20 },
+      deagle: { cur: 7,  res: 35 }
+    },
+    px: 0, pz: 16, yaw: 0, hp: 100,
+    scP: 0, scB: 0,
+    kills: parseInt(localStorage.getItem('strikeOps2DKills') || '0', 10),
+    cooldown: 0,
+    reloading: false,
+    shotFlash: 0,
+    hitFlash: 0,
+    ctrl: { fwd: false, back: false, left: false, right: false, shoot: false }
+  };
+
+  document.getElementById('kills-label').textContent = 'ZABÓJSTWA: ' + state.kills;
+
+  // Przeszkody 3D (x, z, szerokość, głębokość, wysokość)
+  const blocks = [
+    [-7, -6, 3.5, 3.5, 3.0],
+    [ 7, -6, 3.5, 3.5, 3.0],
+    [ 0, -13, 5.0, 2.5, 2.6],
+    [-10, 5, 3.2, 4.0, 3.2],
+    [ 10, 5, 3.2, 4.0, 3.2],
+    [ 0,  2, 3.0, 3.0, 2.5]
+  ];
+
+  let bots = [];
+
+  function resetBots() {
+    bots = [];
+    for (let i = 0; i < state.botCount; i++) {
+      bots.push({
+        name: 'BOT #' + (i + 1),
+        x: (i - 2) * 5.5,
+        z: -15 - (i % 2) * 4,
+        hp: 100,
+        alive: true,
+        dir: i % 2 === 0 ? 1 : -1,
+        timer: 0.7 + i * 0.3
+      });
+    }
+  }
+
+  function hitsBlock(nx, nz, r) {
+    if (Math.abs(nx) > 22 - r || Math.abs(nz) > 22 - r) return true;
+    for (const [bx, bz, bw, bd] of blocks) {
+      const cx = Math.max(bx - bw / 2, Math.min(nx, bx + bw / 2));
+      const cz = Math.max(bz - bd / 2, Math.min(nz, bz + bd / 2));
+      if ((nx - cx) ** 2 + (nz - cz) ** 2 < r * r) return true;
+    }
+    return false;
+  }
+
+  function setGun(gKey) {
+    if (!GUNS[gKey]) return;
+    state.gun = gKey;
+    state.reloading = false;
+    document.querySelectorAll('#gun-switch .g-btn').forEach((b) => b.classList.toggle('active', b.dataset.gun === gKey));
+    updateHud();
+  }
+
+  function reload() {
+    if (state.reloading) return;
+    const g = GUNS[state.gun];
+    const a = state.ammo[state.gun];
+    if (a.cur >= g.mag || a.res <= 0) return;
+    state.reloading = true;
+    document.getElementById('ammo-txt').textContent = 'PRZEŁAD...';
+    setTimeout(() => {
+      const take = Math.min(g.mag - a.cur, a.res);
+      a.cur += take;
+      a.res -= take;
+      state.reloading = false;
+      updateHud();
+    }, 850);
+  }
+
+  function shoot() {
+    if (state.mode !== 'playing' || state.reloading || state.cooldown > 0) return;
+    const g = GUNS[state.gun];
+    const a = state.ammo[state.gun];
+    if (a.cur <= 0) { reload(); return; }
+
+    a.cur--;
+    state.cooldown = g.delay;
+    state.shotFlash = 0.08;
+
+    const dirX = Math.sin(state.yaw);
+    const dirZ = -Math.cos(state.yaw);
+
+    // Sprawdzenie trafienia bota w stożku celownika
+    let bestBot = null;
+    let bestDist = 55;
+    for (const b of bots) {
+      if (!b.alive) continue;
+      const dx = b.x - state.px;
+      const dz = b.z - state.pz;
+      const dist = Math.hypot(dx, dz);
+      if (dist > bestDist || dist < 0.5) continue;
+      const dot = (dx / dist) * dirX + (dz / dist) * dirZ;
+      const cross = Math.abs((dx / dist) * dirZ - (dz / dist) * dirX);
+      if (dot > 0.7 && cross < 0.16) {
+        bestDist = dist;
+        bestBot = b;
+      }
+    }
+
+    if (bestBot) {
+      bestBot.hp -= g.dmg;
+      state.hitFlash = 0.1;
+      if (bestBot.hp <= 0) {
+        bestBot.alive = false;
+        state.kills++;
+        localStorage.setItem('strikeOps2DKills', String(state.kills));
+        if (!bots.some((x) => x.alive)) {
+          state.scP++;
+          endRound('ZWYCIĘSTWO!', 'Wyeliminowałeś wszystkie boty.');
+        }
+      }
+    }
+
+    if (!g.auto) state.ctrl.shoot = false;
+    updateHud();
+  }
+
+  function endRound(title, sub) {
+    state.mode = 'over';
+    state.ctrl.shoot = false;
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-sub').textContent = `${sub} Wynik: TY ${state.scP} : ${state.scB} BOTY`;
+    document.getElementById('modal').classList.add('active');
+  }
+
+  function startMatch(resetScore) {
+    if (resetScore) { state.scP = 0; state.scB = 0; }
+    Object.keys(GUNS).forEach((k) => {
+      state.ammo[k].cur = GUNS[k].mag;
+      state.ammo[k].res = GUNS[k].res;
+    });
+    state.px = 0; state.pz = 16; state.yaw = 0; state.hp = 100;
+    state.reloading = false; state.ctrl.shoot = false;
+    resetBots();
+    document.getElementById('arena-txt').textContent = ARENAS[state.map].name;
+    document.getElementById('lobby').classList.add('hidden');
+    document.getElementById('modal').classList.remove('active');
+    document.getElementById('hud').classList.add('active');
+    state.mode = 'playing';
+    updateHud();
+  }
+
+  function updateHud() {
+    document.getElementById('sc-p').textContent = String(state.scP);
+    document.getElementById('sc-b').textContent = String(state.scB);
+    document.getElementById('hp-txt').textContent = String(state.hp);
+    document.getElementById('kills-label').textContent = 'ZABÓJSTWA: ' + state.kills;
+    if (!state.reloading) {
+      const a = state.ammo[state.gun];
+      document.getElementById('ammo-txt').textContent = `${a.cur}/${a.res}`;
+    }
+  }
+
+  function update(dt) {
+    if (state.shotFlash > 0) state.shotFlash -= dt;
+    if (state.hitFlash > 0) state.hitFlash -= dt;
+
+    if (state.mode !== 'playing') {
+      state.yaw += dt * 0.25;
+      return;
+    }
+
+    if (state.cooldown > 0) state.cooldown -= dt;
+    if (state.ctrl.shoot) shoot();
+
+    const spd = 7.5;
+    let fwd = (state.ctrl.fwd ? 1 : 0) - (state.ctrl.back ? 1 : 0);
+    let str = (state.ctrl.right ? 1 : 0) - (state.ctrl.left ? 1 : 0);
+    const len = Math.hypot(fwd, str);
+    if (len > 1) { fwd /= len; str /= len; }
+
+    const sinY = Math.sin(state.yaw);
+    const cosY = Math.cos(state.yaw);
+    const vx = (sinY * fwd + cosY * str) * spd;
+    const vz = (-cosY * fwd + sinY * str) * spd;
+
+    const nx = state.px + vx * dt;
+    const nz = state.pz + vz * dt;
+    if (!hitsBlock(nx, state.pz, 0.6)) state.px = nx;
+    if (!hitsBlock(state.px, nz, 0.6)) state.pz = nz;
+
+    for (const b of bots) {
+      if (!b.alive) continue;
+      const dx = state.px - b.x;
+      const dz = state.pz - b.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      const ang = Math.atan2(dx, dz);
+
+      const moveSpd = 3.8;
+      const bx = b.x + (Math.sin(ang) * (dist > 10 ? 0.5 : 0) + Math.cos(ang) * b.dir * 0.65) * moveSpd * dt;
+      const bz = b.z + (Math.cos(ang) * (dist > 10 ? 0.5 : 0) - Math.sin(ang) * b.dir * 0.65) * moveSpd * dt;
+      if (!hitsBlock(bx, b.z, 0.6)) b.x = bx; else b.dir *= -1;
+      if (!hitsBlock(b.x, bz, 0.6)) b.z = bz; else b.dir *= -1;
+
+      b.timer -= dt;
+      if (b.timer <= 0 && dist < 30) {
+        b.timer = 1.0 + Math.random() * 0.7;
+        if (Math.random() < 0.35) {
+          state.hp = Math.max(0, state.hp - 10);
+          updateHud();
+          if (state.hp <= 0) {
+            state.scB++;
+            endRound('PRZEGRANA', 'Boty przejęły rundę.');
+          }
+        }
+      }
+    }
+  }
+
+  // Rzutowanie 3D obiektów względem kamery gracza
+  function project3D(wx, wy, wz) {
+    const dx = wx - state.px;
+    const dy = wy - 1.65;
+    const dz = wz - state.pz;
+
+    const sinY = Math.sin(-state.yaw);
+    const cosY = Math.cos(-state.yaw);
+    const rx = dx * cosY - dz * sinY;
+    const rz = dx * sinY + dz * cosY;
+
+    // W naszym układzie przód gracza to -Z, więc głębia przed kamerą to -rz
+    const depth = -rz;
+    if (depth <= 0.4) return null;
+
+    const fov = (h * 0.78) / depth;
+    return {
+      sx: w * 0.5 + rx * fov,
+      sy: h * 0.5 - dy * fov,
+      scale: fov,
+      depth
+    };
+  }
+
+  function render() {
+    const aCfg = ARENAS[state.map] || ARENAS.mirage;
+
+    // Niebo i podłoga
+    ctx.fillStyle = aCfg.sky;
+    ctx.fillRect(0, 0, w, h * 0.5);
+    ctx.fillStyle = aCfg.floor;
+    ctx.fillRect(0, h * 0.5, w, h * 0.5);
+
+    // Lista obiektów 3D (skrzynie i boty) sortowana od najdalszego
+    const drawables = [];
+
+    for (const [bx, bz, bw, bd, bh] of blocks) {
+      const p = project3D(bx, bh * 0.5, bz);
+      if (p) drawables.push({ kind: 'box', p, bw, bd, bh, col: aCfg.box });
+    }
+
+    for (const b of bots) {
+      if (!b.alive) continue;
+      const p = project3D(b.x, 0.9, b.z);
+      if (p) drawables.push({ kind: 'bot', p, bot: b });
+    }
+
+    drawables.sort((a, b) => b.p.depth - a.p.depth);
+
+    for (const item of drawables) {
+      const { p } = item;
+      if (item.kind === 'box') {
+        const rw = item.bw * p.scale;
+        const rh = item.bh * p.scale;
+        ctx.fillStyle = item.col;
+        ctx.fillRect(p.sx - rw * 0.5, p.sy - rh * 0.5, rw, rh);
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+        ctx.lineWidth = Math.max(1, 2 * p.scale);
+        ctx.strokeRect(p.sx - rw * 0.5, p.sy - rh * 0.5, rw, rh);
